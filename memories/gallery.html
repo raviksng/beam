@@ -1,0 +1,86 @@
+<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1">
+<title>Together · Beam</title>
+<style>
+*{box-sizing:border-box}body{background:#171613;color:#fbf0df;font:16px/1.55 -apple-system,sans-serif;margin:0}main{width:min(1320px,92%);margin:3.5vw auto}header,.row,form{display:flex;gap:10px;align-items:center;flex-wrap:wrap}header{justify-content:space-between}b{letter-spacing:3px;font-size:12px;color:#e6ba88}h1{font:normal clamp(50px,6vw,86px)/1 Georgia;margin:34px 0 16px;letter-spacing:-.05em}p,small,#stats,figcaption{color:#c9bba8}button,input,select{padding:12px 15px;border-radius:12px;background:#302d28;border:1px solid #ffffff14;color:inherit;font:inherit}button{cursor:pointer}button:hover{background:#50463c}.go{background:#f1cda4;color:#251d16}.go:hover{background:#fbdab4}input[type=search]{flex:1;min-width:190px;background:#211e1a}form{margin:22px 0 12px}.row button{padding:6px 14px;font-size:14px;border-radius:40px}#grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(258px,100%),1fr));gap:18px}figure{margin:0;cursor:pointer;position:relative}figure .tag{position:absolute;right:8px;top:8px;background:#161513d9;font-size:12px;border-radius:15px;padding:4px 8px}#reviewbar{padding:10px 0}#reviewbar button{font-size:14px;padding:6px 12px}img{display:block;max-width:100%}figure img{width:100%;aspect-ratio:1.32;object-fit:cover;border-radius:13px;background:#25231f}figcaption{font-size:13px;margin-top:6px}#stage{position:fixed;inset:0;background:black;display:flex;align-items:center;justify-content:center;z-index:5}#stage[hidden]{display:none}#big{max-height:100vh;object-fit:contain}footer{display:flex;gap:10px;align-items:center;position:absolute;bottom:22px;background:#151411d9;border-radius:22px;padding:10px;opacity:0;transition:opacity .3s}#stage.active footer,footer:hover{opacity:1}#progress{height:3px;margin-top:17px;background:#40392f}#bar{height:100%;background:#d4ae85}summary{cursor:pointer}details{margin-top:20px}input[type=checkbox]{accent-color:#d7b479}#more{margin:18px 0}
+</style>
+<div id="present" hidden style="position:fixed;inset:0;background:#14131c;color:white;text-align:center;z-index:10;padding:18vh 5vw"><b>BEAM　 /　 LIVING ROOM</b><h1>Ravi &amp; Sam</h1><p>Mirror this window to Living Room (2), then start the show.</p><button class="go" id="begin">Start wedding slideshow</button><p>Use Beam on your phone to change scenes.</p></div><main><header><b>BEAM　 /　 PRIVATE ALBUM</b><span id=stats>Checking index…</span></header><div id=progress><div id=bar></div></div>
+<h1>Ravi &amp; Sam</h1><div>2024　·　Wedding archive</div><div id=reviewbar><span id=identity>Reference pair unconfirmed</span> <button id=check>Check 14 examples</button> <button id=confirm hidden>These are us</button></div><p><label><input type=checkbox id=allow> Allow Beam to control this wedding slideshow</label> · <a style="color:#efc8a1" href="http://127.0.0.1:18765/">Remote</a></p>
+<details><summary>How matches work & how to show them on TV</summary><p>These are estimates based on a recurring pair in the edited pre-wedding set. Check the reference photos first. Group shots may qualify. Small faces, profiles and similar-looking guests can lead to misses or incorrect matches. The review list uses a lower threshold. Scene search ranks visual similarity, and it can miss images while indexing is running.</p><p>For the big screen, mirror this Mac to Living Room (2) from Control Center → Screen Mirroring, then start a slideshow. Mirroring shows the entire screen, so close private windows first. Use the arrows to move, Space to pause and Escape to leave. Photos are served only to this Mac.</p></details>
+<form><input type=search id=q placeholder="Show us dancing, wearing red, or laughing together…" aria-label="Search memories"><select id=scope><option value=both>Likely together</option><option value=review>Review possible matches</option><option value=favorites>Favorites</option><option value=hidden>Excluded</option><option value=personal>Personal library · Mac only</option><option value=refs>Reference photos</option></select><button class=go>Search</button><button type=button id=play>▶ Slideshow</button></form>
+<div class=row id=prompts><button>Pre-wedding</button><button>Just us</button><button>Us dancing</button><button>Haldi</button><button>Day 1</button><button>Day 2</button><button>Surprise me</button></div>
+<p id=result role=status></p><div id=grid></div><button id=more>Show more</button>
+</main>
+<div id=stage hidden><img id=big alt="Selected photo"><footer><button id=prev>‹</button><button id=pause>Pause</button><button id=next>›</button><span id=pos></span><button id=star>☆ Save</button><button id=yes>Both</button><button id=no>Exclude</button><button id=close>Exit</button></footer></div>
+<script>
+const $=s=>document.getElementById(s)
+let items=[],at=0,timer,hide,limit=30,seq=0,loading=false
+const url=(i,big=false)=>'/image/'+i.id+(big?'?large=1':'')
+async function stats(){try{let [n,sk,m,u,total]=await (await fetch('/stats')).json();$('stats').textContent=n.toLocaleString()+' / '+total.toLocaleString()+' checked · '+m.toLocaleString()+' likely together · '+u+' to review · '+sk+' unreadable';$('bar').style.width=n/total*100+'%'}catch{$('stats').textContent='Open Memories on this Mac to reconnect.'}}
+async function query(reset=true){
+ if($('scope').value!=='both')$('allow').checked=false
+ let id=++seq;if(reset)limit=30
+ $('result').textContent='Searching on this Mac…';loading=true
+ try{
+ let r=await fetch('/search?'+new URLSearchParams({q:$('q').value,scope:$('scope').value,limit}))
+ if(!r.ok)throw Error()
+ let d=await r.json();if(id!==seq)return
+ $('identity').textContent=d.confirmed?'Reference pair confirmed':'Reference pair unconfirmed';$('confirm').hidden=$('scope').value!=='refs';$('confirm').textContent=d.confirmed?'Undo confirmation':'These are us';items=d.items;$('result').textContent=items.length+' shown · '+d.note
+ $('grid').replaceChildren();$('more').hidden=items.length<limit||limit>=d.n||limit>=20000
+ for(const [n,i] of items.entries()){
+ let f=document.createElement('figure'),im=new Image(),cap=document.createElement('figcaption')
+ im.loading='lazy';im.alt=i.name;im.src=url(i);cap.textContent=(i.date?i.date.slice(0,10):i.label)+' · '+i.name
+ if(i.review){let tag=document.createElement('span');tag.className='tag';tag.textContent={star:'★ Favorite',yes:'Both',no:'Excluded'}[i.review];f.append(tag)}
+ f.onclick=()=>show(n,false);f.append(im,cap);$('grid').append(f)
+ }
+ if(!items.length)$('result').textContent='No results yet. Try another query or check the drive.'
+ }catch{$('result').textContent='Search unavailable. Check the SSD and the local service.'}finally{loading=false}
+}
+function reveal(){$('stage').classList.add('active');clearTimeout(hide);hide=setTimeout(()=>$('stage').classList.remove('active'),2200)}
+async function review(id,value){
+ let r=await fetch('/review',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id,value})})
+ if(r.ok){closeStage();query(false)}else $('result').textContent='Could not save that change.'
+}
+$('check').onclick=()=>{$('scope').value='refs';$('q').value='';query()}
+$('confirm').onclick=()=>review('pair',$('confirm').textContent.startsWith('Undo')?'reset':'confirmed')
+$('star').onclick=()=>review(items[at].id,items[at].review==='star'?'reset':'star')
+$('no').onclick=()=>review(items[at].id,items[at].review==='no'?'reset':'no')
+$('yes').onclick=()=>review(items[at].id,items[at].review==='yes'?'reset':'yes')
+function slide(n){at=(n+items.length)%items.length;for(let id of ['star','yes','no'])$(id).hidden=['personal','refs'].includes($('scope').value)
+$('star').textContent=items[at].review==='star'?'★ Saved':'☆ Save';$('yes').textContent=items[at].review==='yes'?'Undo both':'Both';$('no').textContent=items[at].review==='no'?'Restore':'Exclude';$('big').src=url(items[at],true);$('pos').textContent=(at+1)+' / '+items.length}
+function toggle(){if(timer){clearInterval(timer);timer=null}else timer=setInterval(()=>slide(at+1),5500);$('pause').textContent=timer?'Pause':'Play'}
+function show(n,auto){if(!items.length||loading)return;$('stage').hidden=false;slide(n);reveal();if(auto!==!!timer)toggle();else $('pause').textContent=timer?'Pause':'Play'}
+function closeStage(){if(timer)toggle();$('stage').hidden=true;if(document.fullscreenElement&&document.fullscreenElement!==document.documentElement)document.exitFullscreen()}
+$('play').onclick=()=>{if(!items.length||loading)return;show(0,true);$('stage').requestFullscreen?.().catch(()=>{})}
+$('stage').onpointermove=reveal;$('stage').onclick=reveal;$('close').onclick=closeStage;$('next').onclick=()=>slide(at+1);$('prev').onclick=()=>slide(at-1);$('pause').onclick=toggle
+document.onkeydown=e=>{if($('stage').hidden)return;let fn={Escape:closeStage,ArrowRight:()=>slide(at+1),ArrowLeft:()=>slide(at-1),' ':toggle}[e.key];if(fn){e.preventDefault();fn();reveal()}}
+$('more').onclick=()=>{limit+=50;query(false)}
+$('scope').onchange=()=>query();$('prompts').onclick=e=>{if(e.target.tagName==='BUTTON'){$('scope').value='both';$('q').value=e.target.textContent;query()}}
+document.querySelector('form').onsubmit=e=>{e.preventDefault();query()}
+let after=Date.now()/1000
+$('allow').onchange=()=>{after=Date.now()/1000;if($('allow').checked){$('scope').value='both';$('q').value='';query()}}
+setInterval(async()=>{
+ if(!$('allow').checked)return
+ try{
+ let d=await(await fetch('/remote')).json()
+ if(!(d.time>after))return
+ after=d.time
+ if(d.cmd==='show'){
+  closeStage();$('scope').value='both';$('q').value=d.text;await query()
+  if($('allow').checked&&$('scope').value==='both'&&d.scope!=='personal')show(0,true)
+ }else if(!$('stage').hidden){
+  if(d.cmd==='stop')closeStage()
+  else if(d.cmd==='pause')toggle()
+  else slide(at+(d.cmd==='next'?1:-1))
+ }
+ }catch{}
+},900)
+stats();setInterval(stats,10000)
+if(location.search==='?tv'){
+ $('present').hidden=false
+ $('begin').onclick=async()=>{
+  $('present').hidden=true;$('allow').checked=true;after=Date.now()/1000
+  document.documentElement.requestFullscreen?.().catch(()=>{})
+  $('scope').value='both';$('q').value='Surprise me';await query();show(0,true)
+ }
+}else query()
+</script></html>

@@ -1,0 +1,46 @@
+<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Beam · Home cinema</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#0c0c12;color:#f6f4ff;font:16px/1.5 -apple-system,BlinkMacSystemFont,sans-serif}main{width:min(880px,93%);margin:4vh auto}header,form,.row{display:flex;align-items:center;gap:9px;flex-wrap:wrap}header{justify-content:space-between;margin-bottom:24px}b{letter-spacing:-1px;font-size:24px}small,#status{color:#bcbacb;font-size:14px}#status:before{content:'●';color:#efb676;margin-right:8px}#status.on:before{color:#7ff7b1}section{position:relative;overflow:hidden;background:radial-gradient(ellipse at 82% -40%,#dc9879,transparent 50%),radial-gradient(ellipse at 70% 0,#734cbb,transparent 65%),#201a34;padding:clamp(20px,5vw,48px);border-radius:25px}h1{font-size:clamp(34px,5vw,56px);letter-spacing:-.05em;line-height:1.08;margin:20px 0 30px}input,button{font:inherit;padding:13px 16px;border:none;border-radius:14px;min-width:0;color:inherit;background:#292736}input{flex:1;background:#11101bcc}button{cursor:pointer}button:hover{background:#514366}form button{background:#ddd1ff;color:#211531;font-weight:600}form button:hover{background:white}#result{margin:14px 0 0;color:#ded6f7;min-height:24px}.row{margin:19px 0}.row button{flex:auto}details,article{padding:18px 4px;border-top:1px solid #33313e}summary{cursor:pointer;font-weight:600}p,ol{color:#c6c3d4}img{display:block;width:200px;border:10px solid white;margin:16px 0}code{display:block;overflow-wrap:anywhere;background:#252431;padding:12px;user-select:all}li{margin:10px 0}#files button{margin:4px;overflow-wrap:anywhere;max-width:100%}#now{letter-spacing:2px;font-size:12px;font-weight:600}#choose button{margin:8px}
+#pad{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin:16px auto;max-width:350px}#pad[hidden]{display:none}#pad button{min-height:54px;font-size:20px}#pad button:active{background:#8367d3}#pad button:nth-child(5){background:#dacfff;color:#211531}#pad button:last-child{grid-column:2}</style><main><header><b>◩ Beam</b><span id=status>Connecting…</span></header>
+<section><div id=now>HOME CINEMA</div><h1>What’s on tonight?</h1>
+<form id=ask><input id=q aria-label="Command" placeholder="Play jazz on YouTube…" required><button>Send ↗</button></form>
+<div id=result role=status>Say “Open Netflix”, say “Play jazz on YouTube”, or paste a title link.</div></section>
+<div id=pad hidden><button data-key="back">Back</button><button data-key="up">↑</button><button data-key="home">Home</button><button data-key="left">←</button><button data-key="select">OK</button><button data-key="right">→</button><button data-key="down">↓</button></div>
+<div class=row id=controls><button>Wake</button><button>Pause</button><button>Resume</button><button>Quieter</button><button>Louder</button><button>Stop</button></div>
+<div class=row id=apps></div>
+<details id=setup open><summary>Connect Google TV</summary><div id=choose></div><form id=pinform style="display:none"><input id=pin placeholder="Code on the TV" autocomplete=off required><button>Pair</button></form><p id=diagnosis></p><p>For app control, pair Google TV. For files, connect Cast on the same device. If no TV appears, use the physical input button on the LG to show HDMI 1. Check Google Home on your phone for the dongle. You can also enter its IP from your router’s connected devices. Enable HDMI-CEC on the TV for automatic wake.</p><form id=pair><input id=host placeholder="Receiver IP address" required><button>Pair Google TV</button><button value="cast">Cast</button></form></details>
+<details><summary>Pair iPhone & Apple Watch</summary><div id=desktop><p>Scan this private code with your iPhone on the same trusted Wi-Fi. Keep the Mac awake and Beam running.</p><img src=/qr alt="Phone pairing QR"></div>
+<p>For voice control, make an iPhone shortcut named <strong>Beam TV</strong>. Use the following private URL in step 2.</p><code id=url></code>
+<ol><li>Add <strong>Dictate Text</strong>.</li><li>Add <strong>Get Contents of URL</strong>. Paste the URL above, choose POST and a JSON request body. Add a Text field named <strong>query</strong> and set its value to the Dictated Text variable.</li><li>Add <strong>Speak Text</strong> with the response. Turn on Show on Apple Watch in the shortcut details. Run it once on each device to grant permissions.</li></ol><p>Say “Siri, Beam TV,” then “Play Sunset” or “Volume 25.” Siri and dictation may need internet depending on device and language. For strict offline use, type here. Anyone with this link on your network can control playback.</p></details>
+<article><strong>Library</strong><div id=files></div></article><small>Local matching · No AI fees · Keep this Mac awake</small></main>
+<script>
+const $=id=>document.getElementById(id),admin='LOCAL_KEY',token=admin||location.hash.slice(1)||localStorage.beam
+if(!admin){$('desktop').hidden=true;if(token)localStorage.beam=token}
+const headers={Authorization:'Bearer '+token,'Content-Type':'application/json'}
+let prev='',first=true
+function button(parent,label,fn){let b=document.createElement('button');b.textContent=label;b.onclick=fn;$(parent).append(b)}
+async function refresh(){try{
+let r=await fetch('/state',{headers});if(!r.ok)throw Error('Scan the pairing code on your Mac.')
+let d=await r.json();if(JSON.stringify(d)===prev)return;prev=JSON.stringify(d)
+$('status').textContent=d.tv||d.note;$('status').className=d.tv?'on':''
+$('now').textContent=d.playing||'HOME CINEMA';$('url').textContent=d.base+'/say/'+token
+if(first||d.tv||d.pending)$('setup').open=!d.tv||d.pending;first=false
+$('choose').replaceChildren()
+$('diagnosis').textContent=(d.paired?'Google TV paired':Object.keys(d.android).length?'Google TV visible':'No Google TV announcement')+' · '+Object.keys(d.devices).length+' Cast displays'
+$('pad').hidden=!d.paired
+if(!d.paired&&!d.tv)$('status').textContent=Object.keys(d.android).length?'Google TV found · Pair below':'Waiting for Google TV'
+$('pinform').style.display=d.pending?'flex':'none'
+for(let [android,[name,ip]] of Object.entries(d.android))button('choose','Pair '+name,()=>send({android}))
+for(let [ip,name] of Object.entries(d.devices))button('choose','Cast · '+name,()=>send({ip}))
+$('files').replaceChildren();for(let f of d.files)button('files',f,()=>send({query:'Play '+f}))
+if(!d.files.length)$('files').innerHTML='<p>Drop a video or song into the Library folder beside Start.command on your Mac. Try an MP4 named Sunset.mp4, then say “Play Sunset.”</p>'
+}catch(e){$('status').textContent=e.message;prev=''}}
+async function send(data){$('result').textContent='Sending…';try{let r=await fetch('/command',{method:'POST',headers,body:JSON.stringify(data)});$('result').textContent=r.ok?await r.text():'Pair this device again.'}catch{$('result').textContent='Mac unreachable'}refresh()}
+for(let a of ['YouTube','Netflix','Disney+','Prime Video','Hulu','Max','Peacock'])button('apps',a,()=>send({query:'Open '+a}))
+$('pinform').onsubmit=e=>{e.preventDefault();send({pin:$('pin').value.trim()});$('pin').value=''}
+$('ask').onsubmit=e=>{e.preventDefault();send({query:$('q').value})}
+$('pair').onsubmit=e=>{e.preventDefault();send({[e.submitter?.value==='cast'?'ip':'direct']:$('host').value.trim()})}
+$('pad').onclick=e=>{if(e.target.dataset.key)send({query:e.target.dataset.key})}
+$('controls').onclick=e=>{if(e.target.tagName==='BUTTON')send({query:e.target.textContent})}
+refresh();setInterval(refresh,4000)
+</script></html>

@@ -1,0 +1,21 @@
+name: Beam
+options:
+  deploymentTarget:
+    tvOS: "17.0"
+targets:
+  Beam:
+    type: application
+    platform: tvOS
+    sources: [Source]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: local.beam.LivingRoom
+        PRODUCT_NAME: Beam
+        GENERATE_INFOPLIST_FILE: NO
+        INFOPLIST_FILE: Info.plist
+        SWIFT_VERSION: "5.0"
+        CODE_SIGN_STYLE: Automatic
+        TARGETED_DEVICE_FAMILY: 3
+        ASSETCATALOG_COMPILER_APPICON_NAME: Beam
+    scheme:
+      gatherCoverageData: false

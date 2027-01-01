@@ -1,0 +1,26 @@
+# Keys, pairing and signing material. These stay on the Mac.
+*.p12
+*.mobileprovision
+signpass
+pair
+tvkey
+device
+airplay.json
+livingroom.json
+devices.json
+beaminfo.json
+*.shortcut
+
+# Builds, environments, logs
+build/
+.build/
+DerivedData/
+Derived/
+env/
+.venv/
+__pycache__/
+*.pyc
+*.apk
+*.log
+xcuserdata/
+.DS_Store

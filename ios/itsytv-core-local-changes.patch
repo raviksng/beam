@@ -1,0 +1,128 @@
+diff --git a/Package.resolved b/Package.resolved
+index 1e7b51d..ab031d5 100644
+--- a/Package.resolved
++++ b/Package.resolved
+@@ -1,5 +1,5 @@
+ {
+-  "originHash" : "5a609d93090153912e6613587f6bef1ee8c2194753dfa7f2b5d00da370ef777a",
++  "originHash" : "184e8614b9df6a44db4c7954b00bcf2528fad025c892a3923a373b06fb5fd8e5",
+   "pins" : [
+     {
+       "identity" : "big-num",
+@@ -10,15 +10,6 @@
+         "version" : "2.0.3"
+       }
+     },
+-    {
+-      "identity" : "sparkle",
+-      "kind" : "remoteSourceControl",
+-      "location" : "https://github.com/sparkle-project/Sparkle",
+-      "state" : {
+-        "revision" : "ab7d71291238df6e0492143b120c9b696a35f603",
+-        "version" : "2.10.1"
+-      }
+-    },
+     {
+       "identity" : "swift-asn1",
+       "kind" : "remoteSourceControl",
+diff --git a/Sources/ItsytvCore/Protocol/AppleTVManager.swift b/Sources/ItsytvCore/Protocol/AppleTVManager.swift
+index f4a10e6..edba97b 100644
+--- a/Sources/ItsytvCore/Protocol/AppleTVManager.swift
++++ b/Sources/ItsytvCore/Protocol/AppleTVManager.swift
+@@ -488,6 +488,53 @@ public final class AppleTVManager {
+         }
+     }
+ 
++    public func requestSearchApp(_ bundle:String, reply:@escaping(Bool)->Void){
++        guard let conn=connection else{reply(false);return}
++        conn.sendRequest(eventName:"_launchApp",content:.dictionary([("_bundleID",.string(bundle))]),responseHandler:{result in
++            reply(result["_em"] == nil && (result["_ec"]?.intValue ?? 0)==0)
++        })
++    }
++
++    private var lastSearchSession:Data?
++    private var lastSearchText:String?
++    public var hasRecentSearch:Bool{lastSearchText != nil}
++    /// Only erase a field Beam populated, and only if the user hasn't changed it.
++    public func clearRecentSearch(valid:@escaping ()->Bool,completion:@escaping (Bool)->Void){
++        guard let conn=connection,let previous=lastSearchText,let uuid=lastSearchSession else{completion(false);return}
++        conn.stopTextInput { [weak self,weak conn] _ in
++            guard let self,let conn,self.connection === conn else{return}
++            conn.startTextInput { [weak self,weak conn] response in
++                guard let self,let conn,self.connection === conn,valid() else{return}
++                guard let data=response["_c"]?["_tiD"]?.dataValue,
++                      let session=try? TextInputSession.decodeStartResponse(data),
++                      session.sessionUUID==uuid,session.currentText==previous else{completion(false);return}
++                self.lastSearchSession=nil;self.lastSearchText=nil
++                conn.replaceTextInputEvent("",sessionUUID:uuid){error in completion(error==nil)}
++            }
++        }
++    }
++
++    /// Query the active text session without persisting or logging field contents.
++    public func checkSearch(_ query:String, submit:Bool, valid:@escaping ()->Bool, completion:@escaping (Bool,Bool)->Void){
++        guard let conn=connection else{completion(false,false);return}
++        conn.stopTextInput { [weak self,weak conn] _ in
++            guard let self,let conn,self.connection === conn else{return}
++            conn.startTextInput { [weak self,weak conn] response in
++                guard let self,let conn,self.connection === conn else{return}
++                guard let data=response["_c"]?["_tiD"]?.dataValue,
++                      let session=try? TextInputSession.decodeStartResponse(data) else{completion(false,false);return}
++                let matches=session.currentText.caseInsensitiveCompare(query) == .orderedSame
++                guard valid() else{return}
++                if submit && !matches{
++                    self.lastSearchSession=session.sessionUUID
++                    self.lastSearchText=query
++                    conn.replaceTextInputEvent(query,sessionUUID:session.sessionUUID)
++                }
++                completion(true,matches)
++            }
++        }
++    }
++
+     /// Update the Apple TV text field to match `newText`.
+     ///
+     /// Sends only the diff: appends new characters when typing forward,
+@@ -876,6 +923,29 @@ public final class AppleTVManager {
+ 
+     /// iPhone hardware identifier (e.g. "iPhone17,1"). Sent in `_systemInfo`
+     /// as the `model` field; tvOS uses it for client-side display only.
++    public static var phoneModel:String {
++        var size=0
++        guard sysctlbyname("hw.machine",nil,&size,nil,0)==0,size>0 else{return ""}
++        var bytes=[CChar](repeating:0,count:size)
++        guard sysctlbyname("hw.machine",&bytes,&size,nil,0)==0 else{return ""}
++        return String(cString:bytes)
++    }
++
++    public func chooseTVUser(_ name:String,completion:@escaping (Bool)->Void) {
++        guard let conn=connection,connectionStatus == .connected else{completion(false);return}
++        conn.sendRequest(eventName:"FetchUserAccountsEvent",content:.dict([]),responseHandler:{[weak self,weak conn] response in
++            guard let self,let conn,self.connection === conn else{return}
++            let ids=(response["_c"]?.dictValue ?? []).compactMap{pair -> String? in
++                guard pair.value.stringValue == name else{return nil}
++                return pair.key.stringValue
++            }
++            guard ids.count==1 else{completion(false);return}
++            conn.sendRequest(eventName:"SwitchUserAccountEvent",content:.dictionary([("SwitchAccountID",.string(ids[0]))]),responseHandler:{reply in
++                completion(reply["_em"] == nil && (reply["_ec"]?.intValue ?? 0)==0)
++            })
++        })
++    }
++
+     private static var hardwareModel: String {
+         var size = 0
+         sysctlbyname("hw.machine", nil, &size, nil, 0)
+diff --git a/Sources/ItsytvCore/Protocol/CompanionCommands.swift b/Sources/ItsytvCore/Protocol/CompanionCommands.swift
+index b2e95ce..309da75 100644
+--- a/Sources/ItsytvCore/Protocol/CompanionCommands.swift
++++ b/Sources/ItsytvCore/Protocol/CompanionCommands.swift
+@@ -184,7 +184,7 @@ extension CompanionConnection {
+         sendRequest(
+             eventName: "_launchApp",
+             content: .dictionary([
+-                ("_bundleID", .string(bundleID)),
++                (bundleID.hasPrefix("https://") ? "_urlS" : "_bundleID", .string(bundleID)),
+             ]),
+             completion: completion
+         )
