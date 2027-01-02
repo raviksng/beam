@@ -17,7 +17,7 @@ The native iPhone app talks directly to Apple TV. The Mac can sleep. You can tel
 
 ## Install on a second iPhone or renew
 
-The initial profile expires December 28, 2026. The Mac renewal helper checks every 30 minutes while logged in. In the final 48 hours it tries to get a later profile from Xcode and update Ravi’s build 12 over Wi-Fi. It skips other phones, other versions and removed apps. Keep the Mac signed in to Xcode, online and near the iPhone periodically. Apple can require unlocking, a cable, or signing in again. Automatic renewal is best effort. Check ~/Library/Application Support/Beam/Renew/status.txt on the Mac. If needed, use **Install Beam on iPhone.command** to refresh manually. Keep the app installed and use the same team and bundle ID to preserve pairing. To disable automatic updates run `launchctl bootout gui/$(id -u)/local.beam.renew` and move ~/Library/LaunchAgents/local.beam.renew.plist out of LaunchAgents.
+Apple signs a personal build for seven days. The Mac renewal helper checks every 5 minutes while you are logged in and the Mac is unlocked. Once five days or fewer are left it gets a fresh seven days from Apple, rebuilds, and updates the build on the phone over Wi-Fi. It stays silent unless under 36 hours are left and it still could not renew.
 
 For the 15 Pro, connect the unlocked phone by cable with its owner’s approval. Approve Trust if prompted. On the Mac, double-click **Install Beam on iPhone.command**. Choose the number beside the correct phone. If Xcode opens, select the physical phone at the top and press Command-R. Follow Apple’s device prompts for Developer Mode if required. Each phone pairs separately with Living Room.
 
